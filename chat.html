@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Max · 聊天空间</title>
+<style>
+  :root{
+    --ink:#2c2925; --muted:#6b655c;
+    --line:rgba(60,50,40,0.12); --accent:#c07a3c;
+    --glass:rgba(255,253,248,0.55);
+    --maxbubble:rgba(255,255,255,0.62); --userbubble:rgba(45,41,37,0.82);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    background:#2c2a28;overflow:hidden}
+  .bg-layer{position:fixed;inset:-4%;z-index:-2;
+    background:#333 url("/background") center center no-repeat;background-size:cover;
+    animation:kenburns 42s ease-in-out infinite alternate;will-change:transform}
+  .bg-overlay,.bg-weather{position:fixed;inset:0;z-index:-1;pointer-events:none}
+  .bg-overlay{background:var(--phase-tint,rgba(0,0,0,0));transition:background 2.5s ease}
+  .bg-weather{background:rgba(218,224,232,0.20);opacity:0;transition:opacity 2.5s ease}
+  body[data-weather="fog"] .bg-weather{opacity:1}
+  @keyframes kenburns{
+    0%{transform:scale(1.06) translate3d(0,0,0)}
+    100%{transform:scale(1.14) translate3d(-1.2%,-1%,0)}}
+  .app{max-width:760px;margin:0 auto;height:100vh;display:flex;flex-direction:column;position:relative;
+    background:var(--glass);
+    -webkit-backdrop-filter:blur(22px) saturate(1.6);
+    backdrop-filter:blur(22px) saturate(1.6);
+    border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .top{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;
+    background:rgba(255,255,255,0.25)}
+  .avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;
+    border:1px solid var(--line);background:rgba(255,255,255,0.5)}
+  .top .meta b{font-size:15.5px;display:block}
+  .top .meta span{font-size:12px;color:var(--muted)}
+  .top a{margin-left:auto;font-size:13px;color:var(--muted);text-decoration:none}
+  #thread{flex:1;overflow-y:auto;padding:24px 20px;display:flex;flex-direction:column;gap:14px}
+  .msg{display:flex;max-width:80%;animation:pop .18s ease}
+  .msg.max{align-self:flex-start;gap:8px;align-items:flex-end}
+  .msg.user{align-self:flex-end}
+  .msg-avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;
+    border:1px solid var(--line);background:rgba(255,255,255,0.5)}
+  .col{display:flex;flex-direction:column}
+  .msg.max .col{align-items:flex-start}
+  .msg.user .col{align-items:flex-end}
+  .bubble{padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.55;
+    white-space:pre-wrap;word-break:break-word}
+  .msg.max .bubble{background:var(--maxbubble);border-bottom-left-radius:5px;
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    transition:background 1.2s ease}
+  .msg.user .bubble{background:var(--userbubble);color:#fff;border-bottom-right-radius:5px}
+  body[data-anger="sore"] .msg.max .bubble{background:rgba(240,238,236,.68)}
+  body[data-anger="angry"] .msg.max .bubble{background:rgba(226,232,240,.74)}
+  body[data-mood="happy"] .msg.max .bubble{
+    background:linear-gradient(135deg,rgba(255,255,255,.80),rgba(255,244,228,.72))}
+  .top .avatar.anger-shake{animation:angryShake .45s ease}
+  @keyframes angryShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}
+    40%{transform:translateX(3px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+  .msg.pending .bubble{opacity:.6}
+  .msg.failed .bubble{outline:1.5px solid #c0503c}
+  .time{font-size:11px;color:var(--muted);margin-top:4px;padding:0 4px}
+  .msg.flash .bubble{outline:2px solid var(--accent);outline-offset:2px}
+  .bubble.photo{padding:0;background:transparent;cursor:zoom-in}
+  .bubble.photo img{display:block;width:200px;max-width:58vw;border-radius:10px;
+    box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  #chat-lightbox{position:fixed;inset:0;background:rgba(30,28,25,.82);display:none;
+    align-items:center;justify-content:center;z-index:50;padding:30px;cursor:zoom-out}
+  #chat-lightbox.show{display:flex}
+  #chat-lightbox img{max-width:90%;max-height:90%;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .typing{display:flex;gap:7px;align-items:center;padding:15px 18px}
+  .typing span{width:9px;height:9px;border-radius:50%;background:#9a948c;
+    animation:wave 1.3s ease-in-out infinite}
+  .typing span:nth-child(2){animation-delay:.15s}
+  .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes wave{0%,60%,100%{transform:translateY(0);opacity:.4}
+    30%{transform:translateY(-6px);opacity:1}}
+  .bubble.typing{background:rgba(255,255,255,.72);
+    animation:typeIn .28s cubic-bezier(.34,1.56,.64,1),
+      thinkPause 4.2s ease-in-out .6s infinite}
+  @keyframes typeIn{from{opacity:0;transform:scale(.75)}
+    to{opacity:1;transform:scale(1)}}
+  @keyframes thinkPause{0%,82%,100%{opacity:1}88%,94%{opacity:.55}}
+  #typing-row .msg-avatar{animation:breathe 2.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(192,122,60,0)}
+    50%{box-shadow:0 0 0 5px rgba(192,122,60,.18)}}
+  @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+  .composer{border-top:1px solid var(--line);padding:14px 16px;display:flex;gap:10px;
+    background:rgba(255,255,255,0.25)}
+  .composer input{flex:1;padding:12px 15px;border:1px solid var(--line);border-radius:22px;
+    font-size:14.5px;outline:none;background:rgba(255,255,255,0.72)}
+  .composer input:focus{border-color:var(--accent)}
+  .composer button{border:none;background:var(--accent);color:#fff;border-radius:22px;
+    padding:0 22px;font-size:14.5px;font-weight:600;cursor:pointer}
+  .composer button:disabled{opacity:.5}
+  .day-div{align-self:center;font-size:11.5px;color:var(--ink);background:rgba(255,255,255,0.55);
+    padding:3px 12px;border-radius:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  @media (prefers-reduced-motion: reduce){
+    .bg-layer{animation:none}
+    .bubble.typing,#typing-row .msg-avatar,.top .avatar.anger-shake{animation:none}
+    .typing span{animation:none;opacity:.7}
+    .bg-overlay,.bg-weather,.msg.max .bubble{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+<div class="bg-overlay"></div>
+<div class="bg-weather"></div>
+<div class="app">
+  <div class="top">
+    <img class="avatar" src="/avatar" alt="Max">
+    <div class="meta"><b>Max</b><span id="engine">在线</span></div>
+    <a href="/">返回控制台</a>
+  </div>
+  <div id="thread"></div>
+  <div class="composer">
+    <input id="input" placeholder="对 Max 说点什么…" autocomplete="off">
+    <button id="send">发送</button>
+  </div>
+</div>
+
+<div id="chat-lightbox"><img id="chat-big" alt="照片放大"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const thread=$("thread"), input=$("input"), sendBtn=$("send");
+const params=new URLSearchParams(location.search);
+const focusId=params.get("id");
+
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function openLightbox(src){
+  $("chat-big").src=src;
+  $("chat-lightbox").classList.add("show");
+}
+$("chat-lightbox").addEventListener("click",()=>$("chat-lightbox").classList.remove("show"));
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape")$("chat-lightbox").classList.remove("show");
+});
+function timeOnly(t){return t?t.slice(11,16):"";}
+function pad(n){return String(n).padStart(2,"0");}
+function nowHM(){const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes());}
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+
+function dayDiv(day){
+  const d=document.createElement("div");d.className="day-div";d.textContent=day;
+  thread.appendChild(d);
+}
+function ensureTodayDiv(){
+  const days=[...thread.querySelectorAll(".day-div")];
+  const last=days[days.length-1];
+  if(!last||last.textContent!==todayStr())dayDiv(todayStr());
+}
+
+function buildMsg(role,text,time,id,kind,image){
+  const wrap=document.createElement("div");
+  wrap.className="msg "+role;
+  if(id)wrap.id=id;
+  const bubble = image
+    ? `<div class="bubble photo"><img src="${image}" alt="拍立得照片"></div>`
+    : `<div class="bubble">${esc(text)}</div>`;
+  if(role==="max"){
+    wrap.innerHTML=`<img class="msg-avatar" src="/avatar" alt="Max">
+      <div class="col">
+        ${bubble}
+        <div class="time">${time}${kind?" · "+kind.split(":")[0]:""}</div>
+      </div>`;
+  }else{
+    wrap.innerHTML=`<div class="col">
+        ${bubble}
+        <div class="time">${time}</div>
+      </div>`;
+  }
+  if(image){
+    wrap.querySelector(".bubble.photo").addEventListener("click",()=>openLightbox(image));
+  }
+  return wrap;
+}
+
+function showTyping(){
+  if(document.getElementById("typing-row"))return;
+  const wrap=document.createElement("div");
+  wrap.className="msg max";wrap.id="typing-row";
+  wrap.innerHTML=`<img class="msg-avatar" src="/avatar" alt="Max">
+    <div class="col"><div class="bubble typing"><span></span><span></span><span></span></div></div>`;
+  thread.appendChild(wrap);
+  thread.scrollTop=thread.scrollHeight;
+}
+function removeTyping(){const t=$("typing-row");if(t)t.remove();}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function typingMsFor(text){
+  const per=38+Math.random()*32;
+  return Math.min(2400,450+text.length*per);
+}
+async function playReplies(replies){
+  for(let i=0;i<replies.length;i++){
+    const r=replies[i];
+    showTyping();
+    if(r.image){
+      await sleep(700+Math.random()*500);
+    }else{
+      await sleep(typingMsFor(r.text));
+    }
+    removeTyping();
+    ensureTodayDiv();
+    thread.appendChild(buildMsg("max",r.text,timeOnly(r.time),r.id,r.kind,r.image));
+    thread.scrollTop=thread.scrollHeight;
+    if(i<replies.length-1)await sleep(220+Math.random()*420);
+  }
+}
+
+function render(list){
+  thread.innerHTML="";
+  let lastDay="";
+  list.forEach(m=>{
+    const day=m.time.slice(0,10);
+    if(day!==lastDay){lastDay=day;dayDiv(day);}
+    const el=buildMsg(m.role,m.text,timeOnly(m.time),m.id,m.kind,m.image);
+    if(m.id===focusId)el.classList.add("flash");
+    thread.appendChild(el);
+  });
+  thread.scrollTop=thread.scrollHeight;
+}
+
+async function loadHistory(){
+  const r=await fetch("/api/chat/history");const d=await r.json();
+  render(d.messages||[]);
+  if(focusId){
+    const el=document.getElementById(focusId);
+    if(el)el.scrollIntoView({block:"center"});
+    input.focus();
+    input.placeholder="直接回复 Max 这条消息…";
+  }
+}
+
+async function send(){
+  const text=input.value.trim();
+  if(!text||sendBtn.disabled)return;
+  sendBtn.disabled=true;
+  input.value="";
+  // 1) 用户消息立即上屏
+  ensureTodayDiv();
+  const userEl=buildMsg("user",text,nowHM(),null);
+  userEl.classList.add("pending");
+  thread.appendChild(userEl);
+  thread.scrollTop=thread.scrollHeight;
+  // 2) Max 打字指示器
+  showTyping();
+  try{
+    const r=await fetch("/api/chat/send",{method:"POST",
+      headers:{"Content-Type":"application/json","X-Max-Protect":"1"},
+      body:JSON.stringify({text,reply_to:focusId||null})});
+    const d=await r.json();
+    if(d.ok){
+      userEl.classList.remove("pending");
+      if(d.engine)$("engine").textContent="在线 · "+d.engine;
+      await playReplies(d.replies||[]);
+      applyEmotion(d.anger,d.mood);
+    }else{
+      removeTyping();
+      userEl.classList.add("failed");
+      input.value=text;
+      alert("发送失败："+(d.error||""));
+    }
+  }catch(e){
+    removeTyping();
+    userEl.classList.add("failed");
+    input.value=text;
+    alert("网络出错，发送失败");
+  }
+  sendBtn.disabled=false;
+  thread.scrollTop=thread.scrollHeight;
+  input.focus();
+}
+sendBtn.onclick=send;
+input.addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+
+// ---------- 背景：按本地时间切换氛围 ----------
+function phaseFor(h){
+  if(h>=6&&h<11) return ["morning","rgba(255,200,140,.10)"];
+  if(h>=11&&h<18) return ["afternoon","rgba(0,0,0,0)"];
+  if(h>=18&&h<23) return ["evening","rgba(22,14,32,.24)"];
+  return ["night","rgba(8,12,28,.44)"];
+}
+function applyTimePhase(){
+  const h=new Date().getHours();
+  const [ph,tint]=phaseFor(h);
+  document.body.dataset.phase=ph;
+  document.documentElement.style.setProperty("--phase-tint",tint);
+}
+applyTimePhase();
+setInterval(applyTimePhase,60000);
+
+// ---------- 情绪 / 天气视觉反馈 ----------
+let lastAngry=false;
+function applyEmotion(ag,mo){
+  ag=ag||{}; const body=document.body;
+  if(ag.angry) body.dataset.anger="angry";
+  else if((ag.anger||0)>=40) body.dataset.anger="sore";
+  else body.dataset.anger="calm";
+  if(ag.angry&&!lastAngry){
+    const head=document.querySelector(".top .avatar");
+    head.classList.remove("anger-shake"); void head.offsetWidth;
+    head.classList.add("anger-shake");
+  }
+  lastAngry=!!ag.angry;
+  mo=mo||{};
+  body.dataset.mood=(mo.valence>=0.75)?"happy":"normal";
+}
+async function loadVisualState(){
+  try{
+    const d=await (await fetch("/api/state")).json();
+    applyEmotion(d.anger,d.mood);
+  }catch(e){}
+  try{
+    const wd=await (await fetch("/api/weather")).json();
+    const w=wd.weather;
+    document.body.dataset.weather=(w&&w.category==="fog")?"fog":"clear";
+  }catch(e){}
+}
+loadVisualState();
+loadHistory();
+</script>
+</body>
+</html>

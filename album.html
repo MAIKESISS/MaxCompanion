@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Max 的相册</title>
+<link rel="stylesheet" href="/ui.css">
+<style>
+  .wrap{max-width:1040px;margin:0 auto}
+  header{display:flex;align-items:baseline;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+  header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:.5px}
+  header span{color:var(--muted);font-size:13px}
+  header a{color:var(--accent);font-size:13.5px;text-decoration:none;margin-left:auto}
+  .card{background:rgba(255,253,248,.9);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    border:1px solid var(--line);border-radius:14px;
+    padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px}
+  .shot{cursor:pointer;transition:transform .2s ease, box-shadow .2s ease;
+    background:#fff;padding:10px 10px 12px;border-radius:4px;
+    box-shadow:0 4px 12px rgba(0,0,0,.12)}
+  .shot:nth-child(odd){transform:rotate(-1.6deg)}
+  .shot:nth-child(even){transform:rotate(1.6deg)}
+  .shot:nth-child(3n){transform:rotate(.6deg)}
+  .shot:hover{transform:rotate(0) scale(1.05);box-shadow:0 10px 24px rgba(0,0,0,.18);z-index:2;position:relative}
+  .shot img{width:100%;display:block;border-radius:2px}
+  .cap{font-size:12.5px;color:var(--muted);text-align:center;margin-top:9px;letter-spacing:.3px}
+  /* 点击放大 */
+  #lightbox{position:fixed;inset:0;background:rgba(30,28,25,.82);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:30px;cursor:zoom-out}
+  #lightbox.show{display:flex}
+  #lightbox img{max-width:90%;max-height:90%;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  @media(max-width:680px){.gallery{grid-template-columns:repeat(2,1fr);gap:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Max 的相册</h1>
+    <span>我用拍立得记下的阿卡迪亚湾 · 点击可放大</span>
+    <a href="/">← 返回控制台</a>
+  </header>
+
+  <div class="card">
+    <div class="gallery" id="gallery"></div>
+  </div>
+</div>
+
+<div id="lightbox"><img id="big" alt="拍立得放大图"></div>
+
+<script>
+  const photos = [
+    ["01","雾中灯塔"],
+    ["02","黑沙滩浮木"],
+    ["03","松林小径"],
+    ["04","双鲸的午后"],
+    ["05","废品场甲壳虫"],
+    ["06","蓝蝴蝶"],
+    ["07","American Rust"],
+    ["08","礁石浪花"],
+    ["09","书桌一角"],
+    ["10","码头海鸥"]
+  ];
+  const gallery = document.getElementById("gallery");
+  photos.forEach(([n, cap]) => {
+    const d = document.createElement("div");
+    d.className = "shot";
+    d.innerHTML = `<img src="/album/polaroid_${n}.png" alt="${cap}" loading="lazy">
+                   <div class="cap">${cap}</div>`;
+    d.addEventListener("click", () => {
+      document.getElementById("big").src = "/album/polaroid_"+n+".png";
+      document.getElementById("lightbox").classList.add("show");
+    });
+    gallery.appendChild(d);
+  });
+  const lb = document.getElementById("lightbox");
+  lb.addEventListener("click", () => lb.classList.remove("show"));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") lb.classList.remove("show");
+  });
+</script>
+</body>
+</html>

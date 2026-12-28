@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Max 控制台</title>
+<link rel="stylesheet" href="/ui.css">
+<style>
+  .wrap{max-width:880px;margin:0 auto;transition:opacity .25s ease}
+  body.booting .wrap{opacity:0}
+  body.booting .bar i{transition:none}
+  header{display:flex;align-items:baseline;gap:12px;margin-bottom:22px}
+  header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:.5px}
+  header span{color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .card{background:rgba(255,253,248,.92);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    border:1px solid var(--line);border-radius:14px;
+    padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06);
+    transition:transform .25s ease,box-shadow .25s ease}
+  .card:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.10)}
+  .card.full{grid-column:1/-1}
+  .card h2{font-size:15px;margin:0 0 16px;font-weight:600;display:flex;
+    align-items:center;gap:8px}
+  .card h2::before{content:"";width:8px;height:8px;border-radius:2px;
+    background:var(--accent)}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type=number],input[type=time],input[type=text],input[type=password],textarea,select{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+    font-size:14px;background:#fff;color:var(--ink);outline:none;margin-bottom:14px}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:96px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+  .row{display:flex;gap:12px}
+  .row>div{flex:1}
+  .range-line{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .range-line input[type=range]{flex:1;accent-color:var(--accent)}
+  .range-line b{font-size:13px;min-width:38px;text-align:right}
+  .btns{display:flex;flex-wrap:wrap;gap:10px}
+  button:active{transform:scale(.96)}
+  button:disabled:active{transform:none}
+  .chat{background:var(--ink);color:#fff}
+  .hint{font-size:12px;color:var(--muted);margin:-8px 0 12px}
+  .plan-list{list-style:none;margin:0;padding:0}
+  .plan-list li{display:flex;justify-content:space-between;align-items:center;
+    padding:9px 12px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;font-size:14px}
+  .tag{font-size:12px;padding:3px 9px;border-radius:20px}
+  .tag.done{background:#e3efe5;color:var(--green)}
+  .tag.wait{background:#f0ece4;color:var(--muted)}
+  .stats{display:flex;gap:24px;font-size:13px;color:var(--muted);margin-bottom:14px}
+  .stats b{color:var(--ink);font-size:18px;display:block}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;padding:10px 20px;border-radius:10px;font-size:13.5px;
+    opacity:0;pointer-events:none;transition:.25s}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .album-cover{margin:2px 0 14px;display:flex;justify-content:center}
+  .album-cover img{width:150px;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.15);
+    transform:rotate(-2deg);transition:.2s;cursor:pointer}
+  .album-cover img:hover{transform:rotate(0) scale(1.05)}
+  .mood-axes{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+  .mood-axis{display:flex;align-items:center;gap:12px;font-size:13px}
+  .mood-axis span{width:118px;color:var(--muted)}
+  .mood-axis b{width:46px;text-align:right;font-size:13px}
+  .bar{flex:1;height:8px;background:#ece6db;border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:6px;width:0;
+    transition:width .8s cubic-bezier(.22,1,.36,1)}
+  .mood-tags{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .mood-tags .on{background:#f6e0dd;color:var(--red)}
+  .mood-switches{display:flex;gap:22px;flex-wrap:wrap}
+  .switch{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink);margin:0;cursor:pointer}
+  .switch input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+  .switch input.bounce{animation:swBounce .35s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes swBounce{0%{transform:scale(.7)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+  .mood-log{background:#faf7f1;border:1px solid var(--line);border-radius:9px;
+    padding:10px 12px;font-size:12px;max-height:160px;overflow:auto;margin:0;
+    font-family:ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap}
+  .detail-fold{margin-top:12px}
+  .detail-fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;
+    font-size:13px;color:var(--muted);user-select:none;padding:8px 12px;font-weight:600;
+    background:#faf7f1;border:1px solid var(--line);border-radius:9px;transition:border-color .15s,color .15s}
+  .detail-fold>summary::-webkit-details-marker{display:none}
+  .detail-fold>summary::before{content:"▸";display:inline-block;color:var(--accent);
+    transition:transform .2s ease}
+  .detail-fold[open]>summary::before{transform:rotate(90deg)}
+  .detail-fold>summary:hover{border-color:var(--accent);color:var(--ink)}
+  .detail-fold[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+  .detail-fold>.mood-log{border-top-left-radius:0;border-top-right-radius:0;border-top:none}
+  .memory-list{display:flex;flex-direction:column;gap:6px;margin:10px 0;
+    max-height:280px;overflow-y:auto}
+  .memory-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;
+    border-radius:10px;background:#faf7f1;border:1px solid var(--line);font-size:13px;line-height:1.5}
+  .memory-item .mem-type{flex:none;font-size:11px;padding:1px 7px;border-radius:8px;
+    background:var(--accent-soft);color:var(--accent)}
+  .memory-item .mem-body{flex:1;min-width:0}
+  .memory-item .mem-time{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+  .memory-item .mem-del{flex:none;cursor:pointer;color:var(--muted);font-size:14px;
+    background:none;border:none;padding:0;font-weight:400}
+  .memory-item .mem-del:hover{color:var(--red)}
+  .mem-add-row{display:flex;gap:8px}
+  .mem-add-row input{margin-bottom:0;flex:1}
+  .mem-add-row select{margin-bottom:0;width:104px}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion: reduce){
+    .card,.bar i,button,.switch input{transition:none;animation:none}
+  }
+</style>
+</head>
+<body class="booting">
+<div class="wrap">
+  <header>
+    <h1>Max 控制台</h1>
+    <span>主动陪伴</span>
+  </header>
+
+  <div class="grid">
+    <div class="card" id="model-card">
+      <h2>模型与接口</h2>
+      <p class="hint">填入你自己的 API，Max 才能开口说话。兼容 OpenAI 格式，Key 只保存在本机</p>
+      <label>接口地址（Base URL）</label>
+      <input type="text" id="m-base" placeholder="https://ark.cn-beijing.volces.com/api/v3">
+      <label>模型名称</label>
+      <input type="text" id="m-model" placeholder="doubao-seed-character-260628">
+      <label>API Key</label>
+      <input type="password" id="m-key" placeholder="粘贴你的 API Key" autocomplete="off">
+      <p class="hint" id="m-status">正在检查…</p>
+      <div class="btns">
+        <button class="ghost" id="m-test" type="button">测试连接</button>
+        <button class="primary" id="m-save" type="button">保存接口</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>每天发多少条 & 时间窗口</h2>
+      <label>每天主动消息条数（1–20）</label>
+      <input type="number" id="count" min="1" max="20">
+      <div class="row">
+        <div><label>开始时间</label><input type="time" id="ws"></div>
+        <div><label>结束时间</label><input type="time" id="we"></div>
+      </div>
+      <label>结合天气的概率</label>
+      <div class="range-line"><input type="range" id="cp" min="0" max="1" step="0.05"><b id="cpv"></b></div>
+      <label>结合新闻的概率</label>
+      <div class="range-line"><input type="range" id="np" min="0" max="1" step="0.05"><b id="npv"></b></div>
+      <label>回复分段倾向（低→偏向单条，高→偏向分段）</label>
+      <div class="range-line"><input type="range" id="sb" min="0" max="1" step="0.05"><b id="sbv"></b></div>
+    </div>
+
+    <div class="card">
+      <h2>主动话题倾向（相对权重）</h2>
+      <p class="hint">她每次主动找你时，按权重随机只挑一个话题；数值越大越常聊到，四个不用相加等于 1。</p>
+      <label>聊天气</label>
+      <div class="range-line"><input type="range" id="tw-weather" min="0" max="1" step="0.05"><b id="tw-weather-v"></b></div>
+      <label>聊身边的人 / 镇上的事</label>
+      <div class="range-line"><input type="range" id="tw-people" min="0" max="1" step="0.05"><b id="tw-people-v"></b></div>
+      <label>聊我们俩 / 她自己的小事</label>
+      <div class="range-line"><input type="range" id="tw-us" min="0" max="1" step="0.05"><b id="tw-us-v"></b></div>
+      <label>聊记忆里的事（跟进约定 / 提起你说过的话）</label>
+      <div class="range-line"><input type="range" id="tw-memory" min="0" max="1" step="0.05"><b id="tw-memory-v"></b></div>
+      <div class="mood-switches" style="margin:6px 0 0">
+        <label class="switch"><input type="checkbox" id="sw-memory-topic"><span>记忆话题主动消息</span></label>
+        <label class="switch"><input type="checkbox" id="sw-fragment"><span>生活碎片主动消息</span></label>
+      </div>
+      <div class="btns" style="margin-top:16px">
+        <button class="chat" id="lore-btn" type="button" style="width:100%">编辑资料库</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>情境来源</h2>
+      <label>天气城市</label>
+      <input type="text" id="city" placeholder="香港">
+      <label>新闻 RSS 地址</label>
+      <input type="text" id="rss">
+      <div class="stats">
+        <div><b id="st-count">–</b>累计发送</div>
+        <div><b id="st-last">–</b>最近一条</div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="save">保存设置</button>
+        <button class="ghost" id="regen">重新生成今日计划</button>
+      </div>
+    </div>
+
+    <div class="card album-card">
+      <h2>Max 的相册</h2>
+      <p class="hint">我用拍立得记下的阿卡迪亚湾</p>
+      <div class="album-cover"><img src="/album/polaroid_01.png" alt="相册封面"></div>
+      <div class="btns">
+        <button class="primary" id="album-btn" type="button">打开相册</button>
+      </div>
+    </div>
+
+    <div class="card" id="actions-card">
+      <h2>操作</h2>
+      <p class="hint">关掉窗口不影响 Max，她仍在后台运行并主动找你。</p>
+      <div class="btns">
+        <button class="ghost" id="trigger">立即让 Max 发一条</button>
+        <button class="chat" id="chat">进入 Max 聊天空间</button>
+      </div>
+    </div>
+
+    <div class="card full" id="mood-card">
+      <h2>情绪系统（调试）</h2>
+      <p class="hint">她的状态会自然影响语气、分段倾向和主动频率</p>
+      <div class="mood-axes">
+        <div class="mood-axis"><span>愉悦 valence</span><div class="bar"><i id="m-valence"></i></div><b id="m-valence-v"></b></div>
+        <div class="mood-axis"><span>活力 energy</span><div class="bar"><i id="m-energy"></i></div><b id="m-energy-v"></b></div>
+        <div class="mood-axis"><span>想念 longing</span><div class="bar"><i id="m-longing"></i></div><b id="m-longing-v"></b></div>
+      </div>
+      <div class="mood-tags">
+        <span class="tag wait" id="m-unanswered">未读 0</span>
+        <span class="tag wait" id="m-pout">未读情绪 关</span>
+        <span class="tag wait" id="m-quiet">安静 关</span>
+      </div>
+      <div class="mood-switches">
+        <label class="switch"><input type="checkbox" id="sw-mood"><span>情绪系统总开关</span></label>
+        <label class="switch"><input type="checkbox" id="sw-pout"><span>未读情绪触发</span></label>
+        <label class="switch"><input type="checkbox" id="sw-pout-llm"><span>催促消息（开则接入API回复，关则用静态话术）</span></label>
+        <label class="switch"><input type="checkbox" id="sw-llm"><span>模型情绪分类</span></label>
+      </div>
+      <div class="btns" style="margin:14px 0">
+        <button class="ghost" id="mood-refresh" type="button">刷新状态</button>
+        <button class="primary" id="mood-reset" type="button">重置到基线</button>
+      </div>
+      <details class="detail-fold">
+        <summary>驱动日志</summary>
+        <pre class="mood-log" id="mood-log"></pre>
+      </details>
+    </div>
+
+    <div class="card full" id="anger-card">
+      <h2>生气系统（调试）</h2>
+      <p class="hint">她只有被重话真的戳到才会生气。生气时主动消息暂停；一直不哄会随时间自己慢慢好。</p>
+      <div class="mood-axis" style="margin-bottom:12px"><span>生气值</span><div class="bar"><i id="a-bar"></i></div><b id="a-val"></b></div>
+      <div class="mood-tags" style="margin:0 0 14px">
+        <span class="tag wait" id="a-state">平静</span>
+      </div>
+      <div class="mood-switches" style="margin-bottom:14px">
+        <label class="switch"><input type="checkbox" id="sw-anger"><span>生气系统总开关</span></label>
+      </div>
+      <div class="btns" style="margin-bottom:14px">
+        <button class="ghost" id="anger-refresh" type="button">刷新状态</button>
+        <button class="primary" id="anger-reset" type="button">手动哄好（重置）</button>
+      </div>
+      <details class="detail-fold">
+        <summary>状态日志</summary>
+        <pre class="mood-log" id="anger-log"></pre>
+      </details>
+    </div>
+
+    <div class="card full" id="memory-card">
+      <h2>长期记忆</h2>
+      <p class="hint">她会在后台自动从聊天里抽取值得长期记住的事</p>
+      <div class="mood-switches" style="margin-bottom:12px">
+        <label class="switch"><input type="checkbox" id="sw-lm"><span>长期记忆总开关</span></label>
+        <label class="switch"><input type="checkbox" id="sw-time"><span>时间水印与事件闭环</span></label>
+        <span class="hint" id="lm-meta" style="margin:0"></span>
+      </div>
+      <div class="memory-list" id="memory-list"></div>
+      <div class="mem-add-row">
+        <input type="text" id="lm-content" placeholder="手动记一条">
+        <select id="lm-type">
+          <option value="fact">事实</option>
+          <option value="preference">偏好</option>
+          <option value="agreement">约定</option>
+          <option value="date">日期</option>
+        </select>
+        <button class="ghost" id="lm-add" type="button">记一条</button>
+        <button class="primary" id="lm-extract" type="button">立即抽取</button>
+      </div>
+    </div>
+
+    <div class="card full" id="diary-card">
+      <h2>日记与她的一天</h2>
+      <p class="hint">她每晚 22 点后结合当天聊天和自己的日程写日记；一周日程在资料库的「她的一周」里编辑。</p>
+      <div class="mood-switches" style="margin-bottom:14px">
+        <label class="switch"><input type="checkbox" id="sw-diary"><span>每晚自动写日记</span></label>
+        <label class="switch"><input type="checkbox" id="sw-week"><span>回复时参考当天日程</span></label>
+      </div>
+      <div class="btns">
+        <button class="primary" id="diary-open" type="button">打开日记本</button>
+        <button class="ghost" id="week-edit" type="button">编辑她的一周日程</button>
+      </div>
+    </div>
+
+    <div class="card full" id="trim-card">
+      <h2>聊天记录归档</h2>
+      <p class="hint">聊天界面只保留最近的消息，超出的旧消息每晚 23 点自动移入归档库，不显示也不删除；当天消息和记忆水位线之后的消息不会被归档。</p>
+      <div class="mood-switches" style="margin-bottom:14px">
+        <label class="switch"><input type="checkbox" id="sw-trim"><span>每晚自动归档</span></label>
+      </div>
+      <div class="row" style="margin-bottom:14px">
+        <div style="flex:0 0 170px">
+          <label>界面保留条数</label>
+          <input type="number" id="trim-keep" min="10" max="1000" style="margin-bottom:0">
+        </div>
+        <div style="flex:1;display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap">
+          <button class="ghost" id="trim-save" type="button">保存条数</button>
+          <button class="primary" id="trim-now" type="button">立即归档</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div><b id="trim-archived">–</b>已归档消息</div>
+        <div><b id="trim-last">–</b>上次归档</div>
+      </div>
+      <details class="detail-fold">
+        <summary>归档日志</summary>
+        <pre class="mood-log" id="trim-log"></pre>
+      </details>
+    </div>
+
+    <div class="card full">
+      <h2>我的日程（Max 会据此给你发信息）</h2>
+      <p class="hint">每行一条，格式：周几|事项，周几用 1–7（周一到周日，可多个用逗号）；不写周几则默认每天。例：<code>1,3,5|练吉他</code></p>
+      <textarea id="sched" placeholder="1,2,3,4,5|上课和自习"></textarea>
+    </div>
+
+    <div class="card full">
+      <h2>聊天界面背景</h2>
+      <p class="hint">选择一张图片即可更换聊天空间背景，建议用横向图；也可一键恢复默认。</p>
+      <input type="file" id="bg-file" accept="image/*" style="margin-bottom:12px">
+      <div class="btns">
+        <button class="ghost" id="bg-reset" type="button">恢复默认背景</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="/ui.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+async function api(path, opts={}){
+  const r = await fetch(path, Object.assign({
+    method:"GET", headers:{"Content-Type":"application/json","X-Max-Protect":"1"}
+  }, opts));
+  return r.json();
+}
+
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let booted = false;
+
+function countTo(el, target, decimals=0, duration=700){
+  target = Number(target) || 0;
+  if(REDUCED_MOTION || !booted){ el.textContent = target.toFixed(decimals); return; }
+  const from = isNaN(parseFloat(el.textContent)) ? 0 : parseFloat(el.textContent);
+  if(el._countRAF) cancelAnimationFrame(el._countRAF);
+  const start = performance.now();
+  function frame(now){
+    const p = Math.min(1, (now-start)/duration);
+    const eased = 1 - Math.pow(1-p, 3);
+    el.textContent = (from + (target-from)*eased).toFixed(decimals);
+    if(p < 1) el._countRAF = requestAnimationFrame(frame);
+    else el.textContent = target.toFixed(decimals);
+  }
+  el._countRAF = requestAnimationFrame(frame);
+}
+
+// 开关切换的弹性反馈
+document.querySelectorAll(".switch input").forEach(inp=>{
+  inp.addEventListener("change",()=>{
+    if(REDUCED_MOTION) return;
+    inp.classList.remove("bounce"); void inp.offsetWidth;
+    inp.classList.add("bounce");
+  });
+});
+
+function showRange(){
+  $("cpv").textContent=$("cp").value;
+  $("npv").textContent=$("np").value;
+  $("sbv").textContent=$("sb").value;
+  $("tw-weather-v").textContent=$("tw-weather").value;
+  $("tw-people-v").textContent=$("tw-people").value;
+  $("tw-us-v").textContent=$("tw-us").value;
+  $("tw-memory-v").textContent=$("tw-memory").value;
+}
+$("cp").oninput=$("np").oninput=$("sb").oninput=showRange;
+$("tw-weather").oninput=$("tw-people").oninput=$("tw-us").oninput=$("tw-memory").oninput=showRange;
+
+function renderMood(m, mc){
+  m = m || {}; mc = mc || {};
+  const axes = [["valence","m-valence","m-valence-v"],["energy","m-energy","m-energy-v"],["longing","m-longing","m-longing-v"]];
+  for(const [key,barId,valId] of axes){
+    const v = Number(m[key]||0);
+    $(barId).style.width = (v*100).toFixed(1)+"%";
+    countTo($(valId), v, 2);
+  }
+  const ua = $("m-unanswered"); ua.textContent = "未读 " + (m.unanswered||0);
+  ua.classList.toggle("on", (m.unanswered||0) >= 3);
+  const po = $("m-pout");
+  po.textContent = (m.pout_active
+    ? (m.pout_exhausted ? "未读情绪 开（已发6条，等你回复）" : "未读情绪 开（已发"+(m.pout_count||0)+"条）")
+    : "未读情绪 关");
+  po.classList.toggle("on", !!m.pout_active);
+  const qu = $("m-quiet"); qu.textContent = "安静 " + (m.quiet ? "开" : "关");
+  qu.classList.toggle("on", !!m.quiet);
+  $("sw-mood").checked = mc.enabled !== false;
+  $("sw-pout").checked = mc.pout_enabled !== false;
+  $("sw-pout-llm").checked = mc.pout_llm !== false;
+  $("sw-llm").checked = mc.llm_sent !== false;
+  $("mood-log").textContent = (m.log||[]).map(x=>x.t+"  "+x.msg).join("\n") || "暂无驱动日志";
+}
+
+const TYPE_LABELS = {preference:"偏好", fact:"事实", agreement:"约定", date:"日期"};
+function renderMemory(lm, lc){
+  lm = lm || {}; lc = lc || {};
+  $("sw-lm").checked = lc.enabled !== false;
+  $("sw-time").checked = lc.time_aware_enabled !== false;
+  const cards = lm.cards || [];
+  $("lm-meta").textContent = "共 " + cards.length + " 条 · 上次抽取：" + (lm.last_run || "还没跑过");
+  const list = $("memory-list");
+  list.innerHTML = "";
+  cards.slice().reverse().forEach(c=>{
+    const item = document.createElement("div");
+    item.className = "memory-item";
+    item.innerHTML =
+      '<span class="mem-type">'+(TYPE_LABELS[c.type]||"事实")+'</span>'+
+      '<span class="mem-body">'+escapeHtml(c.content||"")+
+      '<span class="mem-time">'+(c.created||"")+'</span></span>'+
+      '<button class="mem-del" type="button" data-id="'+c.id+'">✕</button>';
+    item.querySelector(".mem-del").onclick = async()=>{
+      const d = await api("/api/memory/delete",{method:"POST",
+        body:JSON.stringify({id:c.id})});
+      d.ok?toast("已删除"):toast("删除失败");
+      loadState();
+    };
+    list.appendChild(item);
+  });
+  if(!cards){
+    list.innerHTML = '<span class="hint">还没有记忆卡片，攒够 8 条新消息会自动抽取，也可以点“立即抽取”。</span>';
+  }
+}
+async function loadState(){
+  const d = await api("/api/state");
+  if(!d.ok) return toast("加载失败");
+  const c=d.config;
+  const mi = c.model || {};
+  $("m-base").value = mi.base_url || "";
+  $("m-model").value = mi.model || "";
+  $("m-key").value = "";
+  $("m-key").placeholder = d.model_configured ? "已保存，留空则不修改" : "粘贴你的 API Key";
+  $("m-status").textContent = d.model_configured
+    ? "已配置，Max 可以正常回复。"
+    : "尚未配置：请填写接口信息后保存，否则 Max 只能用本地话术回复。";
+  $("count").value=c.count_per_day;
+  $("ws").value=c.window_start; $("we").value=c.window_end;
+  $("cp").value=c.context_prob; $("np").value=c.news_prob;
+  $("city").value=(c.weather&&c.weather.city)||"";
+  $("rss").value=(c.news&&c.news.rss)||"";
+  $("sched").value=d.schedule_text||"";
+  $("sb").value=c.split_bias!==undefined?c.split_bias:0.45;
+  const tw=c.topic_weights||{};
+  $("tw-weather").value=tw.weather!==undefined?tw.weather:0.34;
+  $("tw-people").value=tw.people!==undefined?tw.people:0.33;
+  $("tw-us").value=tw.us!==undefined?tw.us:0.33;
+  $("tw-memory").value=tw.memory!==undefined?tw.memory:0.35;
+  const pc = c.proactive||{};
+  $("sw-memory-topic").checked = pc.memory_topic_enabled !== false;
+  $("sw-fragment").checked = pc.life_fragment_enabled !== false;
+  showRange();
+  countTo($("st-count"), d.memory.history_count||0, 0);
+  $("st-last").textContent=d.memory.last_sent||"–";
+  renderMood(d.mood, c.mood);
+  renderMemory(d.long_memory, c.long_memory);
+  $("sw-diary").checked = (c.diary && c.diary.enabled) !== false;
+  $("sw-week").checked = (c.weeklife && c.weeklife.inject) !== false;
+  const ht = d.history_trim || {}, hc = c.history_trim || {};
+  $("sw-trim").checked = hc.enabled !== false;
+  $("trim-keep").value = hc.keep || 100;
+  countTo($("trim-archived"), ht.archived || 0, 0);
+  $("trim-last").textContent = ht.last_trim_date || "还没跑过";
+  $("trim-log").textContent = (ht.log || []).map(x => x.t + "  " + x.msg).join("\n")
+    || "暂无归档日志";
+  const ag = d.anger || {}, ac = c.anger || {};
+  $("sw-anger").checked = ac.enabled !== false;
+  $("a-bar").style.width = (ag.anger || 0) + "%";
+  countTo($("a-val"), ag.anger || 0, 1);
+  const ast = $("a-state");
+  ast.textContent = ag.angry ? "真生气中（需哄）"
+    : ((ag.anger || 0) >= 40 ? "心里有点堵" : "平静");
+  ast.classList.toggle("on", !!ag.angry);
+  $("anger-log").textContent = (ag.log || []).map(x => x.t + "  " + x.msg).join("\n")
+    || "暂无日志";
+}
+
+$("m-test").onclick=async()=>{
+  $("m-status").textContent="正在连接…";
+  const d=await api("/api/test-model",{method:"POST",body:JSON.stringify({
+    base_url:$("m-base").value, model_id:$("m-model").value, api_key:$("m-key").value
+  })});
+  $("m-status").textContent=d.ok
+    ?("连接成功，用时 "+d.elapsed+" 秒。记得点“保存接口”。")
+    :("连接失败："+(d.error||"未知错误"));
+};
+$("m-save").onclick=async()=>{
+  const body={base_url:$("m-base").value, model_id:$("m-model").value};
+  if($("m-key").value.trim()) body.api_key=$("m-key").value;
+  const d=await api("/api/config",{method:"POST",body:JSON.stringify(body)});
+  d.ok?toast("接口已保存"):toast("保存失败："+(d.error||""));
+  loadState();
+};
+
+$("save").onclick=async(ev)=>{
+  const btn=ev.currentTarget;
+  const oldText=btn.textContent;
+  btn.disabled=true;
+  btn.textContent="✓ 保存中…";
+  const body={
+    count_per_day:Number($("count").value),
+    window_start:$("ws").value, window_end:$("we").value,
+    context_prob:Number($("cp").value), news_prob:Number($("np").value),
+    split_bias:Number($("sb").value),
+    city:$("city").value, rss:$("rss").value,
+    schedule_text:$("sched").value,
+    topic_weights:{
+      weather:Number($("tw-weather").value),
+      people:Number($("tw-people").value),
+      us:Number($("tw-us").value),
+      memory:Number($("tw-memory").value)
+    }
+  };
+  try{
+    const d=await api("/api/config",{method:"POST",body:JSON.stringify(body)});
+    btn.textContent = d.ok ? "✓ 已保存" : "保存失败";
+  }catch(e){
+    btn.textContent="保存失败";
+  }
+  setTimeout(()=>{btn.textContent=oldText;btn.disabled=false;},1400);
+  loadState();
+};
+$("trigger").onclick=async()=>{
+  const d=await api("/api/trigger",{method:"POST"});
+  d.ok?toast("已发送："+d.text):toast("发送失败："+d.error);
+  loadState();
+};
+$("regen").onclick=async()=>{
+  const d=await api("/api/regenerate",{method:"POST"});
+  d.ok?toast("已重新生成今日计划"):toast("失败");
+  loadState();
+};
+async function saveMoodSwitch(bodyKey, value){
+  const body={}; body[bodyKey]=value;
+  const d=await api("/api/config",{method:"POST",body:JSON.stringify(body)});
+  d.ok?toast("已保存"):toast("保存失败："+(d.error||""));
+  loadState();
+}
+$("sw-mood").onchange=e=>saveMoodSwitch("mood_enabled",e.target.checked);
+$("sw-pout").onchange=e=>saveMoodSwitch("pout_enabled",e.target.checked);
+$("sw-pout-llm").onchange=e=>saveMoodSwitch("pout_llm",e.target.checked);
+$("sw-llm").onchange=e=>saveMoodSwitch("llm_sentiment",e.target.checked);
+$("sw-memory-topic").onchange=e=>saveMoodSwitch("memory_topic_enabled",e.target.checked);
+$("sw-fragment").onchange=e=>saveMoodSwitch("life_fragment_enabled",e.target.checked);
+$("mood-refresh").onclick=()=>loadState();
+$("mood-reset").onclick=async()=>{
+  const d=await api("/api/mood/reset",{method:"POST"});
+  d.ok?toast("已重置到基线"):toast("重置失败");
+  loadState();
+};
+$("sw-lm").onchange=e=>saveMoodSwitch("long_memory_enabled",e.target.checked);
+$("sw-time").onchange=e=>saveMoodSwitch("time_aware_enabled",e.target.checked);
+$("lm-extract").onclick=async()=>{
+  toast("正在抽取…");
+  const d=await api("/api/memory/extract",{method:"POST"});
+  d.ok?toast("抽取完成，新增 "+d.added+" 条"):toast(d.error||"抽取失败");
+  loadState();
+};
+$("lm-add").onclick=async()=>{
+  const content=$("lm-content").value.trim();
+  if(!content){toast("先写点内容");return;}
+  const d=await api("/api/memory/add",{method:"POST",body:JSON.stringify({
+    content:content, type:$("lm-type").value})});
+  if(d.ok){toast("已记下");$("lm-content").value="";}else{toast(d.error||"没记成");}
+  loadState();
+};
+$("sw-diary").onchange=e=>saveMoodSwitch("diary_enabled",e.target.checked);
+$("sw-week").onchange=e=>saveMoodSwitch("weeklife_inject",e.target.checked);
+$("sw-trim").onchange=e=>saveMoodSwitch("history_trim_enabled",e.target.checked);
+$("trim-save").onclick=async()=>{
+  const d=await api("/api/config",{method:"POST",
+    body:JSON.stringify({history_keep:Number($("trim-keep").value)})});
+  d.ok?toast("已保存"):toast("保存失败："+(d.error||""));
+  loadState();
+};
+$("trim-now").onclick=async()=>{
+  const d=await api("/api/history/trim",{method:"POST"});
+  if(d.ok){toast(d.moved?("已归档 "+d.moved+" 条"):"没有需要归档的消息");}
+  else{toast("归档失败："+(d.error||""));}
+  loadState();
+};
+$("sw-anger").onchange=e=>saveMoodSwitch("anger_enabled",e.target.checked);
+$("anger-refresh").onclick=()=>loadState();
+$("anger-reset").onclick=async()=>{
+  const r=await api("/api/anger/reset",{method:"POST"});
+  r.ok?toast("已重置，她不气了"):toast("重置失败");
+  loadState();
+};
+$("diary-open").onclick=()=>{ window.location.href="/diary"; };
+$("week-edit").onclick=()=>{ window.location.href="/lore"; };
+$("lore-btn").onclick=()=>{ window.location.href="/lore"; };
+$("album-btn").onclick=()=>{ window.location.href="/album"; };
+document.querySelector(".album-cover img").onclick=()=>{ window.location.href="/album"; };
+$("chat").onclick=()=>{ window.location.href="/chat"; };
+$("bg-file").onchange=async(e)=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  if(file.size>8*1024*1024){toast("图片太大，请选 8MB 以内的图");return;}
+  const reader=new FileReader();
+  reader.onload=async()=>{
+    toast("正在上传…");
+    const d=await api("/api/background",{method:"POST",
+      body:JSON.stringify({image:reader.result})});
+    d.ok?toast("背景已更换，去聊天空间看看"):toast("上传失败："+d.error);
+  };
+  reader.readAsDataURL(file);
+};
+$("bg-reset").onclick=async()=>{
+  const d=await api("/api/background",{method:"POST",
+    body:JSON.stringify({reset:true})});
+  d.ok?toast("已恢复默认背景"):toast("操作失败");
+};
+function revealConsole(){
+  document.body.classList.remove("booting");
+  booted = true;
+}
+async function boot(){
+  try{ await loadState(); }catch(e){}
+  requestAnimationFrame(()=>requestAnimationFrame(revealConsole));
+  setTimeout(revealConsole, 1500);  // 兜底，任何异常都不会一直空白
+}
+boot();
+</script>
+</body>
+</html>

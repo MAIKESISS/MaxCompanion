@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Max 资料库</title>
+<link rel="stylesheet" href="/ui.css">
+<style>
+  .wrap{max-width:920px;margin:0 auto}
+  header{display:flex;align-items:baseline;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  header h1{font-size:24px;margin:0;font-weight:700;letter-spacing:.5px}
+  header a{color:var(--accent);font-size:13.5px;text-decoration:none;margin-left:auto}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .tab{border:1px solid var(--line);background:rgba(255,253,248,.9);color:var(--muted);
+    border-radius:20px;padding:8px 16px;font-size:13.5px;cursor:pointer;font-weight:600;transition:.15s}
+  .tab:hover{border-color:var(--accent)}
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card{background:rgba(255,253,248,.92);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    border:1px solid var(--line);border-radius:14px;
+    padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .card-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+  .card-head h2{font-size:16px;margin:0;font-weight:600}
+  .badge{font-size:11.5px;padding:2px 9px;border-radius:20px;
+    background:var(--accent-soft);color:var(--accent)}
+  .desc{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+  textarea{width:100%;padding:14px;border:1px solid var(--line);border-radius:10px;
+    font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;
+    background:#fff;color:var(--ink);outline:none;min-height:440px;resize:vertical;tab-size:2}
+  textarea:focus{border-color:var(--accent)}
+  .bar{display:flex;align-items:center;gap:12px;margin-top:14px}
+  #status{font-size:13px;color:var(--muted)}
+  #status.ok{color:var(--green)}
+  #status.err{color:var(--red)}
+  .dirty-dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+    background:var(--red);margin-right:6px;vertical-align:middle}
+  #week-panel{display:none}
+  .week-day{border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-bottom:12px;
+    background:#fff}
+  .week-day h3{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .week-day h3 .cnt{font-size:11px;color:var(--muted);font-weight:400}
+  .block-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  .block-row input[type=time]{width:96px;margin:0;padding:8px}
+  .block-row input[type=text]{flex:1;margin:0;padding:8px}
+  .block-row button{padding:6px 11px;font-size:13px;background:#f0ece4;color:var(--muted)}
+  .block-row button:hover{background:#e6dcd0;color:var(--red)}
+  .week-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .week-actions button{padding:8px 14px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Max 资料库</h1>
+    <span style="color:var(--muted);font-size:13px">分类查看 · 直接编辑 · 保存即生效</span>
+    <a href="/">← 返回控制台</a>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2 id="title"></h2>
+      <span class="badge" id="typeBadge"></span>
+    </div>
+    <p class="desc" id="desc"></p>
+    <textarea id="editor" spellcheck="false" autocapitalize="off"></textarea>
+    <div id="week-panel"></div>
+    <div class="bar">
+      <button class="primary" id="save">保存</button>
+      <button class="ghost" id="reload">重新加载（放弃改动）</button>
+      <button class="ghost" id="week-gen" style="display:none">继续自动生成</button>
+      <span id="status"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+const TABS = [
+  {key:"persona", label:"性格人设", type:"markdown", title:"Max 人设档案", desc:"Max 的身份、性格、说话风格和情感基调，改完保存即生效。"},
+  {key:"world",    label:"世界观", type:"markdown", title:"世界观与背景", desc:"Max 所处的世界、小镇与学校的整体设定。"},
+  {key:"people",   label:"人物", type:"markdown",     title:"人物档案",     desc:"所有人物的身份、关系和 Max 对他们的真实感受。"},
+  {key:"places",   label:"地点", type:"markdown",     title:"地点档案",     desc:"Max 常去的地方和环境细节。"},
+  {key:"events",   label:"生活事件", type:"json", title:"生活事件库",   desc:"Max 主动分享和聊天时可引用的生活事件方向（JSON）。"},
+  {key:"messages", label:"消息池", type:"json",   title:"消息池",       desc:"AI 不可用时的兜底话术，按时段分类（JSON）。"},
+  {key:"templates",label:"模板", type:"json",    title:"情境模板",     desc:"天气、新闻、日程类的带占位话术模板（JSON）。"},
+  {key:"week",     label:"她的一周", type:"week", title:"她的一周日程", desc:"Max 周一到周日的时间块安排，可直接增删改；回复时只注入当天的安排。"},
+];
+
+let current = null;          // 当前 tab 配置
+let savedContent = "";       // 最近一次加载/保存的内容，用于判断是否有改动
+const $ = id => document.getElementById(id);
+
+const DAY_LABELS = ["周一","周二","周三","周四","周五","周六","周日"];
+let savedWeek = "";        // week 模式最近一次加载/保存的序列化内容
+
+function isWeek(){
+  return current && current.type === "week";
+}
+
+function isDirty(){
+  if(isWeek()) return collectWeekJson() !== savedWeek;
+  return $("editor").value !== savedContent;
+}
+
+function setStatus(text, kind){
+  const el = $("status");
+  el.textContent = text;
+  el.className = kind || "";
+}
+
+function renderDirty(){
+  const t = $("title");
+  t.textContent = (isDirty() ? '<span class="dirty-dot"></span>' : "") + current.title;
+}
+
+// ---------------- 一周面板 ----------------
+
+function renderWeekPanel(data){
+  const panel = $("week-panel");
+  panel.innerHTML = "";
+  const days = data.days || [];
+  for(let i = 1; i <= 7; i++){
+    const d = days.find(x => Number(x.day) === i) || {day:i, blocks:[]};
+    const sec = document.createElement("div");
+    sec.className = "week-day";
+    sec.innerHTML = "<h3>"+DAY_LABELS[i-1]+"<span class='cnt'></span></h3>";
+    const list = document.createElement("div");
+    list.className = "block-list";
+    const refreshCnt = ()=>{ sec.querySelector(".cnt").textContent =
+      list.querySelectorAll(".block-row").length + " 项"; };
+    d.blocks.forEach(b => list.appendChild(makeBlockRow(b.time, b.activity, refreshCnt)));
+    const addBtn = document.createElement("button");
+    addBtn.className = "ghost"; addBtn.textContent = "+ 加一项";
+    addBtn.onclick = ()=>{ list.appendChild(makeBlockRow("", "", refreshCnt)); refreshCnt(); };
+    sec.appendChild(list); sec.appendChild(addBtn);
+    panel.appendChild(sec); refreshCnt();
+  }
+}
+
+function makeBlockRow(time, activity, onChange){
+  const row = document.createElement("div");
+  row.className = "block-row";
+  row.innerHTML = '<input type="time"><input type="text" placeholder="在做什么"><button type="button">✕</button>';
+  const [t, a] = row.querySelectorAll("input");
+  t.value = time || ""; a.value = activity || "";
+  t.oninput = a.oninput = ()=>{ onChange(); renderDirty(); };
+  row.querySelector("button").onclick = ()=>{ row.remove(); onChange(); renderDirty(); };
+  return row;
+}
+
+function collectWeek(){
+  const days = [];
+  $("week-panel").querySelectorAll(".week-day").forEach((sec, i)=>{
+    const blocks = [];
+    sec.querySelectorAll(".block-row").forEach(row=>{
+      const ins = row.querySelectorAll("input");
+      const tm = ins[0].value, ac = ins[1].value.trim();
+      if(tm && ac) blocks.push({time:tm, activity:ac});
+    });
+    days.push({day:i+1, name:DAY_LABELS[i], blocks:blocks});
+  });
+  return {days:days};
+}
+
+function collectWeekJson(){
+  return JSON.stringify(collectWeek());
+}
+
+async function loadTab(key){
+  const tab = TABS.find(t => t.key === key);
+  setStatus("加载中…");
+  try{
+    const resp = await fetch("/api/lore?file=" + encodeURIComponent(key));
+    const data = await resp.json();
+    if(!data.ok) throw new Error(data.error || "加载失败");
+    current = tab;
+    $("title").textContent = tab.title;
+    $("desc").textContent = tab.desc;
+    document.querySelectorAll(".tab").forEach(el =>
+      el.classList.toggle("active", el.dataset.key === key));
+
+    if(tab.type === "week"){
+      let parsed = {days:[]};
+      try{ parsed = JSON.parse(data.content); }catch(e){}
+      renderWeekPanel(parsed);
+      savedWeek = collectWeekJson();
+      $("week-panel").style.display = "block";
+      $("editor").style.display = "none";
+      $("week-gen").style.display = "";
+      $("typeBadge").textContent = "日程";
+    }else{
+      savedContent = data.content;
+      $("editor").value = data.content;
+      $("week-panel").style.display = "none";
+      $("editor").style.display = "";
+      $("week-gen").style.display = "none";
+      $("typeBadge").textContent = data.type === "json" ? "JSON" : "Markdown";
+    }
+    setStatus("");
+    renderDirty();
+  }catch(err){
+    setStatus(err.message, "err");
+  }
+}
+
+async function save(){
+  let content;
+  if(isWeek()){
+    content = collectWeekJson();
+    const incomplete = collectWeek().days.some(d => d.blocks.length === 0);
+    if(incomplete && !confirm("有一天还没有任何有效安排，确定这样保存吗？")) return;
+  }else{
+    content = $("editor").value;
+    if(current.type === "json"){
+      try{ JSON.parse(content); }catch(err){
+        setStatus("JSON 格式有误，未保存：" + err.message, "err");
+        return;
+      }
+    }
+  }
+  setStatus("保存中…");
+  try{
+    const resp = await fetch("/api/lore", {
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-Max-Protect":"1"},
+      body:JSON.stringify({file:current.key, content:content}),
+    });
+    const data = await resp.json();
+    if(!data.ok) throw new Error(data.error || "保存失败");
+    if(isWeek()) savedWeek = content; else savedContent = content;
+    setStatus("已保存，下次生成即生效", "ok");
+    renderDirty();
+  }catch(err){
+    setStatus(err.message, "err");
+  }
+}
+
+function switchTab(key){
+  if(isDirty() && !confirm("当前内容有未保存的改动，确定要切换吗？")) return;
+  loadTab(key);
+}
+
+// 构建标签
+const tabsEl = $("tabs");
+TABS.forEach((tab, i) => {
+  const b = document.createElement("button");
+  b.className = "tab" + (i === 0 ? " active" : "");
+  b.dataset.key = tab.key;
+  b.textContent = tab.label;
+  b.onclick = () => switchTab(tab.key);
+  tabsEl.appendChild(b);
+});
+
+$("save").onclick = save;
+$("reload").onclick = () => {
+  if(confirm("放弃当前改动并重新加载？")) loadTab(current.key);
+};
+$("week-gen").onclick = async()=>{
+  setStatus("自动生成中…");
+  const r = await fetch("/api/week/generate",{method:"POST",
+    headers:{"Content-Type":"application/json","X-Max-Protect":"1"}});
+  const d = await r.json();
+  if(!d.ok){ setStatus(d.error||"生成失败","err"); return; }
+  setStatus("已生成 "+d.total+"/7 天","ok");
+  await loadTab("week");
+};
+$("editor").addEventListener("input", renderDirty);
+
+// 离开页面前提醒
+window.addEventListener("beforeunload", e => {
+  if(isDirty()){ e.preventDefault(); e.returnValue = ""; }
+});
+
+loadTab("persona");
+</script>
+</body>
+</html>
