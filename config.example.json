@@ -1,0 +1,70 @@
+{
+  "count_per_day": 6,
+  "window_start": "09:00",
+  "window_end": "23:00",
+  "context_prob": 0.6,
+  "news_prob": 0.3,
+  "weather": {
+    "enabled": true,
+    "city": "你的城市",
+    "latitude": 22.3193,
+    "longitude": 114.1694
+  },
+  "news": {
+    "enabled": false,
+    "rss": "",
+    "max_age_hours": 72
+  },
+  "my_schedule": [],
+  "model": {
+    "api_key": "",
+    "base_url": "https://api.deepseek.com/v1",
+    "model": "deepseek-chat"
+  },
+  "port": 8765,
+  "topic_weights": {
+    "weather": 0.35,
+    "people": 0.45,
+    "us": 0.45,
+    "memory": 0.35
+  },
+  "split_bias": 0.45,
+  "proactive": {
+    "memory_topic_enabled": true,
+    "life_fragment_enabled": true,
+    "fragment_share": 0.5
+  },
+  "long_memory": {
+    "enabled": true,
+    "batch_size": 8,
+    "evening_hour": 22,
+    "max_cards": 60,
+    "inject_cards": 20,
+    "time_aware_enabled": true
+  },
+  "weeklife": {
+    "enabled": false,
+    "inject": false
+  },
+  "diary": {
+    "enabled": true,
+    "evening_hour": 22,
+    "min_messages": 3
+  },
+  "history_trim": {
+    "enabled": true,
+    "keep": 200,
+    "run_hour": 23
+  },
+  "anger": {
+    "enabled": true,
+    "trigger": 80,
+    "release": 30,
+    "hostile_gain": 18,
+    "negative_gain": 6,
+    "coax_drop": 15,
+    "apology_drop": 10,
+    "flat_drop": 3,
+    "decay_per_hour": 4
+  }
+}

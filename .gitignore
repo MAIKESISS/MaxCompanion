@@ -1,0 +1,36 @@
+# —— 配置与密钥：永远不要提交 ——
+config.json
+*.local.json
+
+# —— 私人数据：聊天、记忆、情绪、日记、场景等 ——
+chat_history.json
+chat_archive.json
+long_memory.json
+memory.json
+mood_state.json
+anger_state.json
+scene_state.json
+diary.json
+week_schedule.json
+schedule.json
+console_copy.json
+
+# —— 日志与运行时锁 ——
+*.log
+*.err
+.max.lock
+
+# —— 备份 ——
+*.bak
+*.bak-*
+
+# —— macOS ——
+.DS_Store
+
+# —— 构建产物 ——
+dist/
+build/
+__pycache__/
+*.pyc
+Max.app
+MaxNotifier.app
